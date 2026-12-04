@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  VEPeagle — Display Calibration  v1.2.0
+  VEPeagle — Display Calibration  v1.2.1
   =========================================
   Author : Jan Kremlacek  |  License: MIT  |  2026
 
@@ -168,7 +168,7 @@
 </div>
 
 <div class="doc-footer">
-  <span>Display Calibration — v1.2.0</span>
+  <span>Display Calibration — v1.2.1</span>
   <a href="manual.html" target="vep_manual">Help &amp; documentation</a>
   <span>© 2026 Jan Kremlacek — MIT License</span>
 </div>
@@ -691,7 +691,7 @@ function buildCalibrationObj() {
     L_min_cdm2:      Lmin,
     monitor_note:    note,
     calibration_date: new Date().toISOString(),
-    software_version: '1.2.0',
+    software_version: '1.2.1',
   };
   if (model === 'power') obj.gamma = getGamma();
   if (model === 'measured') {

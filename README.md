@@ -102,12 +102,13 @@ hardware, in fullscreen, or with a photodiode attached.
 
 ```
 Kremlacek, J. (2026). VEPeagle: a browser-based visual evoked potential
-stimulus suite (Version 1.2.0) [Computer software]. MIT License.
-https://github.com/Jan-Kremlacek/vepeagle
+stimulus suite (Version 1.2.1) [Computer software]. Zenodo.
+https://doi.org/10.5281/zenodo.24597797
 ```
 
-<!-- TODO before release: add the Zenodo concept DOI here and in CITATION.cff
-     once the first release is archived. -->
+The DOI always resolves to the latest version. Each release also has a DOI of
+its own, listed on the [Zenodo page](https://doi.org/10.5281/zenodo.24597797); cite that
+one when a paper describes a particular version.
 
 See `CITATION.cff` for machine-readable metadata.
 

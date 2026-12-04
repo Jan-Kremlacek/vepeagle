@@ -3,7 +3,7 @@
   Radial Motion-Onset VEP Stimulus
   =================================
   Author : Jan Kremlacek
-  Version: 1.2.0
+  Version: 1.2.1
   License: MIT (see LICENSE.txt)
 
   Description
@@ -245,20 +245,20 @@ document.addEventListener('DOMContentLoaded', function () {
         <div style="display:flex; gap:.7em; align-items:center;">
           <div class="colour-pair">
             <span>Light</span>
-            <span class="swatch" id="swatchLight" title="Light color" style="background:#ffffff;"></span>
-            <input class="hex-input" id="hexLight" type="text" maxlength="7" value="#ffffff">
+            <span class="swatch" id="swatchLight" title="Light color" style="background:#c4c4c4;"></span>
+            <input class="hex-input" id="hexLight" type="text" maxlength="7" value="#c4c4c4">
           </div>
           <div class="colour-pair">
             <span>Dark</span>
-            <span class="swatch" id="swatchDark" title="Dark color" style="background:#000000;"></span>
-            <input class="hex-input" id="hexDark" type="text" maxlength="7" value="#000000">
+            <span class="swatch" id="swatchDark" title="Dark color" style="background:#b3b3b3;"></span>
+            <input class="hex-input" id="hexDark" type="text" maxlength="7" value="#b3b3b3">
           </div>
         </div>
       </div>
       <div class="field-grid cols-3">
         <div>
           <label>Contrast (%) <span style="opacity:.45; font-size:.88em;">Michelson</span></label>
-          <input id="targetContrast" type="number" step="any" min="0" max="100" value="100">
+          <input id="targetContrast" type="number" step="any" min="0" max="100" value="10">
         </div>
         <div>
           <label>Mean luminance <span id="meanLumUnit" style="opacity:.45; font-size:.88em;">relative</span></label>
@@ -479,7 +479,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
   <!-- Footer -->
   <div class="t-steel" style="margin-top:1.2em; padding-top:.7em; border-top: 1px solid rgba(255,255,255,.07); display:flex; justify-content:space-between; align-items:center; font-size:.72em; flex-wrap:wrap; gap:.3em" >
-    <span>Radial Motion-Onset VEP Stimulus &nbsp;&mdash;&nbsp; v1.2.0</span>
+    <span>Radial Motion-Onset VEP Stimulus &nbsp;&mdash;&nbsp; v1.2.1</span>
     <span style="display:flex; gap:.9em; flex-wrap:wrap;"><a id="gateBackLink" href="vep_gate.html" target="vep_gate" style="color:#7bc8e8; text-decoration:none;">VEP Gate</a> &middot; <a href="vep_log_analyzer.html" target="vep_analyzer" style="color:#7bc8e8; text-decoration:none;">Log Analyzer</a> &middot; <a href="manual.html#motion" target="vep_manual" style="color:#7bc8e8; text-decoration:none;">Help &amp; documentation</a></span>
     <span>&copy; 2026 Jan Kremlacek &mdash; MIT License</span>
   </div>
@@ -1545,8 +1545,10 @@ let temporal_freq    = 5;     // temporal frequency at centre (Hz = cycles/s)
    interpolates between colDark and colLight. Fixation and mask use their
    own single colours.
    ══════════════════════════════════════════════════════════════════════════ */
-let colLight    = { r: 255, g: 255, b: 255 }; // pattern bright peak
-let colDark     = { r:   0, g:   0, b:   0 }; // pattern dark trough
+/* Default 10% Michelson contrast at mean relative luminance 0.50 (sRGB):
+   motion-onset VEPs are recorded at low contrast (Kuba et al. 2007). */
+let colLight    = { r: 196, g: 196, b: 196 }; // pattern bright peak, #c4c4c4
+let colDark     = { r: 179, g: 179, b: 179 }; // pattern dark trough, #b3b3b3
 let colFixation = { r: 255, g:   0, b:   0 }; // fixation cross
 let colSync     = { r: 255, g: 255, b: 255 }; // sync dot when triggered
 let colMask     = { r: 128, g: 128, b: 128 }; // mask fill
@@ -3149,8 +3151,7 @@ function draw() {
     renderFrame(0);
     if (frameCount > 1 && deltaTime > 0) measureSamples.push(deltaTime);
     if (measureSamples.length >= MEASURE_FRAMES) {
-      const sorted = [...measureSamples].sort((a, b) => a - b);
-      measuredFPS = Math.round(1000 / sorted[Math.floor(sorted.length / 2)] * 10) / 10;
+      measuredFPS = Math.round(VEP.frameRateHz(measureSamples) * 10) / 10;
       document.getElementById('fpsDisplay').textContent = measuredFPS.toFixed(1) + ' Hz';
       try { updateRefreshMismatchNote(); } catch (e) {}
       if (_isChild) _toParent({ type: 'vep_fps', fps: measuredFPS });
@@ -3348,7 +3349,7 @@ function abortStimulation(download = false) {
 /** Build and trigger a JSON download of the session log. */
 /* One number for the whole suite: the files are only ever used together, so a
    per-file version would say nothing useful. Bump it for any release. */
-const SUITE_VERSION = '1.2.0';
+const SUITE_VERSION = '1.2.1';
 
 /**
  * Name a log after the session it records, so several runs in one folder tell

@@ -1,7 +1,7 @@
 # Development checks for the VEP suite
 
 Not part of what users receive. Static checks and headless-browser tests used
-while developing version 1.1.0. Paths are relative: the suite is expected one
+while developing the suite. Paths are relative: the suite is expected one
 level up (`..`), or wherever `VEP_DIR` points.
 
 ## Setup
@@ -35,7 +35,7 @@ usable in CI (`.github/workflows/checks.yml`).
 
 | File | What it checks | Time |
 |---|---|---|
-| `test_engine.js` (node) | Sequence generator (3000 seeds: counts, opening standards, spacing, longest run, reproducibility, uniformity), SHA-256 vs Node's, URL text round trip, built-in shapes, one-sided contrast solver. With `VEP_BASELINE_ENGINE=<old vep_engine.js>` also that the pair solver is unchanged. | seconds |
+| `test_engine.js` (node) | Frame-rate estimate (1 ms and 0.1 ms clocks, jitter, missed frames, idle gap and double callback, 60–480 Hz); sequence generator (3000 seeds: counts, opening standards, spacing, longest run, reproducibility, uniformity), SHA-256 vs Node's, URL text round trip, built-in shapes, one-sided contrast solver. With `VEP_BASELINE_ENGINE=<old vep_engine.js>` also that the pair solver is unchanged. | seconds |
 | `test_gate.py` | Gate: summaries, persistence, Add/↻ dialogs, stripping of shared/launch keys, back-link notice and Undo, protocol export, sync colors (per-file substitution, validation, duplicate warning). | ~30 s |
 | `test_stim.py` | The four single-stimulus pages: APA (dot size, color, declared Hz), rate of the stimulus window on a second monitor (simulated), run in a child window with the log saved by the parent, log fields, autostart natural end. | ~4 min |
 | `test_oddball.py` | Oddball page on WebGL and Canvas 2D: every frame's sync-dot color vs the stimulus shown, log order = planned order = order rebuilt from the seed alone, jitter range, SVG refusal/cleaning/size/aspect, SVG carried in the link, parity with an SVG. | ~1 min |
@@ -66,5 +66,4 @@ Notes:
 - `test_pixels.py` treats *any* render change as a failure, so after an
   intended change it reports the intended pixels as `FAIL`. Read the counts
   rather than the verdict: they should account for exactly what was changed.
-  Its `n == n0` check ("GPU and Canvas 2D differ as much as they did before")
-  is now obsolete and should become `n == 0`.
+  The GPU/Canvas 2D comparison itself requires `n == 0`.

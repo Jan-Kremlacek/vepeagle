@@ -71,7 +71,7 @@ with sync_playwright() as p:
         log = json.load(open(dl.value.path()))
         sync = log.get('sync', {})
         check(sync.get('colour') == '#0000ff', key + ': log sync.colour = #0000ff (' + str(sync.get('colour')) + ')')
-        check(log.get('suite_version') == '1.2.0' and log.get('engine_version') == '1.2.0', key + ': version 1.2.0 in log')
+        check(log.get('suite_version') == '1.2.1' and log.get('engine_version') == '1.2.1', key + ': version 1.2.1 in log')
         check(sync.get('dot_size') == 50, key + ': log sync.dot_size = 50 (' + str(sync.get('dot_size')) + ')')
         check(isinstance(log.get('masks', {}).get('quadrants'), dict) and 'colour' in log.get('fixation', {}),
               key + ': unified fixation/masks schema')

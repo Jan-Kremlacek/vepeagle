@@ -140,5 +140,65 @@ check(!NEW.solveColourForContrast(fns, { colour: { r: 255, g: 255, b: 255 }, bac
 check(!NEW.solveColourForContrast(fns, { colour: { r: 255, g: 255, b: 255 }, background: { r: 250, g: 250, b: 250 }, contrast: 0.9 }).ok,
       'refuses an unreachable contrast');
 
+/* N. Frame rate from frame intervals (VEP.frameRateHz) */
+{
+  const rnd = NEW.makeRng(7);
+  /* Intervals between rAF callbacks as a browser reports them: true period P,
+     jitter of the callback start (uniform ±jit ms), clock quantized to q ms,
+     and frames missed at the given positions. */
+  function sim(hz, q, jit, missed, n, extra) {
+    const P = 1000 / hz, t = [];
+    let frame = 0, t0 = 1000 + 37 * rnd();
+    for (let i = 0; i <= n; i++) {
+      if (missed.includes(i)) frame++;
+      const raw = t0 + frame * P + (rnd() * 2 - 1) * jit;
+      t.push(q > 0 ? Math.floor(raw / q) * q : raw);
+      frame++;
+    }
+    const d = t.slice(1).map((v, i) => v - t[i]);
+    /* As in a real session: the first interval spans the idle time before the
+       measurement, and two callbacks may fall into one frame. */
+    return extra ? [1500 + 100 * rnd(), 0.5].concat(d.slice(2)) : d;
+  }
+  const median = d => { const s = d.slice().sort((a, b) => a - b); return 1000 / s[s.length >> 1]; };
+  /* [label, Hz, clock step ms, jitter ms, missed frames, idle gap and double callback] */
+  const cases = [
+    ['Firefox-like 1 ms clock, 60 Hz',           60,     1,   0,   []],
+    ['Chrome-like 0.1 ms clock + 1 ms jitter',   60,     0.1, 1,   []],
+    ['59.94 Hz, 0.1 ms clock',                   59.94,  0.1, 0.2, []],
+    ['60 Hz, 1 ms clock, two missed frames',     60,     1,   0.3, [17, 40]],
+    ['75 Hz, 1 ms clock',                        75,     1,   0.3, []],
+    ['85 Hz, 1 ms clock',                        85,     1,   0.3, []],
+    ['120 Hz, 1 ms clock',                       120,    1,   0.3, []],
+    ['144 Hz, 1 ms clock',                       144,    1,   0.3, []],
+    ['60 Hz, 1 ms clock, idle gap + double callback', 60, 1,  0.3, [], true],
+    ['60 Hz, 0.1 ms clock, idle gap + double callback', 60, 0.1, 1, [30], true],
+  ];
+  for (const [label, hz, q, jit, missed, extra] of cases) {
+    let worst = 0, worstMed = 0;
+    for (let rep = 0; rep < 200; rep++) {
+      const d = sim(hz, q, jit, missed, 60, extra);
+      worst = Math.max(worst, Math.abs(NEW.frameRateHz(d) - hz));
+      worstMed = Math.max(worstMed, Math.abs(median(d) - hz));
+    }
+    /* The error of a run is about one clock step (plus jitter) over the run's
+       total time, so it is judged relative to the rate: 0.5 % is far below the
+       1/30 that would change the frame count of a 30-frame interval. */
+    check(worst / hz < 0.005, `frame rate, ${label}: max error ${worst.toFixed(3)} Hz `
+                       + `(${(100 * worst / hz).toFixed(2)} %) over 200 runs; median of intervals: `
+                       + `${worstMed.toFixed(2)} Hz (${(100 * worstMed / hz).toFixed(2)} %)`);
+  }
+  for (const hz of [240, 360, 480]) {
+    let worst = 0;
+    for (let rep = 0; rep < 200; rep++) worst = Math.max(worst, Math.abs(NEW.frameRateHz(sim(hz, 1, 0.1, [], 60)) / hz - 1));
+    check(worst < 0.01, `frame rate, ${hz} Hz with a 1 ms clock: max relative error ${(100 * worst).toFixed(2)} %`);
+  }
+  /* The scheduling consequence that the median got wrong in Firefox. */
+  let ok = 0;
+  for (let rep = 0; rep < 200; rep++) if (Math.round(NEW.frameRateHz(sim(60, 1, 0, [], 60)) / 2) === 30) ok++;
+  check(ok === 200, `2 reversals/s at 60 Hz with a 1 ms clock: half-period 30 frames in ${ok}/200 runs`);
+  check(NEW.frameRateHz([]) === 0 && NEW.frameRateHz([0, -1, NaN]) === 0, 'frame rate: empty or invalid input gives 0');
+}
+
 console.log('\nFAILURES:', fails);
 process.exit(fails ? 1 : 0);

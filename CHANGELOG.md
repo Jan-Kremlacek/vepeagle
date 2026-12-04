@@ -6,7 +6,37 @@ one version number across all of its files.
 
 ## [Unreleased]
 
-## [1.2.0] — 2026-11-24
+## [1.2.1] — 2026-12-04
+
+### Fixed
+- The frame rate measured before each session was the median of 60 single
+  frame intervals, which is biased where the browser reports time coarsely or
+  the frame start jitters. Firefox reports whole milliseconds, so the intervals
+  of a 60 Hz display read 16 or 17 ms, the median was 17 ms and the rate
+  58.8 Hz; a pattern-reversal half-period at 2 reversals/s was then scheduled
+  as 29 frames (483 ms, 2.07 reversals/s) instead of 30. Chrome on Windows
+  measured 59.2 Hz on the same kind of display. The rate is now computed from
+  the mean of the intervals within 0.5–1.5 times their median
+  (`VEP.frameRateHz`), which cancels the rounding and leaves out the idle time
+  before the first frame, missed frames and double callbacks. The rate shown
+  before a session uses the same estimate. Found in session
+  logs from three computer and browser configurations.
+- The manual explained the median with a wrong figure (one 33 ms frame among
+  60 moves a plain mean to 59.0 Hz, not about 58 Hz) and now describes the new
+  estimate.
+
+### Changed
+- Motion onset defaults to 10% Michelson contrast (colors #c4c4c4 / #b3b3b3,
+  mean relative luminance 0.50 without calibration) instead of white/black,
+  in line with the low contrast recommended for motion-onset VEPs. Links and
+  protocols that carry their own colors are unaffected.
+
+### Added
+- The Zenodo DOI (10.5281/zenodo.24597797, resolving to the latest version) in the
+  README, `CITATION.cff` and the manual.
+- Unit tests of the frame-rate estimate in `tests/test_engine.js`.
+
+## [1.2.0] — 2026-11-26
 
 First public release, as VEPeagle. Version 1.1.0 was never published; this
 version collects everything since then.

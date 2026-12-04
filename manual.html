@@ -3,7 +3,7 @@
   VEPeagle — User Manual
   ================================
   Author : Jan Kremlacek
-  Version: 1.2.0
+  Version: 1.2.1
   License: MIT
 
   Companion documentation for the five-file VEP stimulus suite:
@@ -54,7 +54,7 @@
   <!-- ════════════════════════ SIDEBAR ════════════════════════ -->
   <aside class="sidebar">
     <h1>VEPeagle</h1>
-    <div class="sub">Manual · suite v1.2.0</div>
+    <div class="sub">Manual · suite v1.2.1</div>
 
     <nav>
       <h2>Start here</h2>
@@ -826,13 +826,15 @@ ppd        = 0.9949 / 0.02760   = 36.05 px/deg</code></pre>
           The stimulus runs in a measurement state for 60 frames with
           <code>frameRate(999)</code>, which removes p5.js's internal throttle so the renderer
           follows the browser's <code>requestAnimationFrame</code> callback directly rather than
-          a library-imposed cadence. The interval between successive frames is recorded and the
-          median taken.
+          a library-imposed cadence. The interval between successive frames is recorded, and the
+          rate is computed from the mean of the intervals that lie between half and one and a
+          half times their median.
         </p>
         <p>
-          The median rather than the mean: a single slow frame would drag an average upwards
-          and lengthen every duration derived from it, while it leaves the middle of the
-          distribution alone. The figures are below.
+          Neither the median nor the plain mean of all intervals would do: the median is biased
+          where the browser's clock is coarse, and a plain mean is pulled by outliers — the idle
+          time before the first frame, a missed frame, or two callbacks within one frame. The
+          figures are below.
         </p>
       </details>
 
@@ -887,8 +889,12 @@ ppd        = 0.9949 / 0.02760   = 36.05 px/deg</code></pre>
       </div>
 
       <div class="math">
-        measuredFPS  =  1000 / median(deltaTime<sub>1..60</sub>)
+        measuredFPS  =  1000 / mean(&Delta;t<sub>i</sub>),  0.5&middot;m &le; &Delta;t<sub>i</sub> &le; 1.5&middot;m
       </div>
+
+      <p>
+        &Delta;t<sub>i</sub> are the 60 intervals between consecutive frames and m their median.
+      </p>
 
       <p>
         The result is displayed in the Timing section of every stimulus and is reported in
@@ -904,12 +910,18 @@ ppd        = 0.9949 / 0.02760   = 36.05 px/deg</code></pre>
       </div>
 
       <details>
-        <summary>Why median rather than mean?</summary>
+        <summary>Why not the median, or the plain mean?</summary>
         <p>
-          A single 33 ms frame from a browser hiccup at the start of a 16.67 ms-target
-          session would shift the mean from 60.0 Hz to ~58 Hz. The median ignores such
-          outliers as long as they are fewer than half the samples. With 60 samples, up to
-          29 jank frames can occur without affecting the result.
+          A single 33 ms frame from a browser hiccup among 60 frames of 16.67 ms would shift
+          the plain mean from 60.0 Hz to 59.0 Hz; the window around the median leaves it out.
+        </p>
+        <p>
+          The median fails differently: browsers do not all report time finely. Firefox
+          reports whole milliseconds, so the intervals of a 60 Hz display read 16 or 17 ms,
+          their median is 17 ms and the rate 58.8 Hz — enough to schedule a pattern-reversal
+          half-period of 29 frames instead of 30. The mean of consecutive intervals cancels
+          this rounding, because the rounded parts of neighboring intervals compensate each
+          other. Versions up to 1.2.0 used the median.
         </p>
       </details>
     </section>
@@ -1057,7 +1069,7 @@ ppd        = 0.9949 / 0.02760   = 36.05 px/deg</code></pre>
   "L_min_cdm2":       0.20,
   "monitor_note":     "Lab CRT, 80 % brightness",
   "calibration_date": "2026-05-11T12:34:56.789Z",
-  "software_version": "1.2.0",
+  "software_version": "1.2.1",
   "measured_grey": [
     {"V": 0,   "L": 0.20},
     {"V": 16,  "L": 0.51},
@@ -1953,8 +1965,17 @@ ppd        = 0.9949 / 0.02760   = 36.05 px/deg</code></pre>
           <tr><td><code>moveDuration</code></td><td>MOVE-phase duration (ms)</td><td>Default 200</td></tr>
           <tr><td><code>holdDuration</code></td><td>HOLD-phase duration (ms)</td><td>Default 1000</td></tr>
           <tr><td><code>nCycles</code></td><td>Number of trials</td><td>≥ 1</td></tr>
+          <tr><td><code>hexLight</code> / <code>hexDark</code></td><td>Grating colors</td><td>Default #c4c4c4 / #b3b3b3: 10% Michelson contrast at mean relative luminance 0.50 without calibration</td></tr>
         </tbody>
       </table>
+
+      <div class="note">
+        <strong>Motion onset starts at low contrast.</strong> Motion-onset VEPs are recorded
+        at low contrast, about 10%, which keeps the response dominated by motion rather than
+        by the pattern. The default colors give 10% when no calibration is loaded. With a
+        calibration, enter the contrast and mean luminance and press <em>Apply to colors</em>,
+        so that the 10% holds on the measured display.
+      </div>
     </section>
 
 
@@ -2172,8 +2193,8 @@ vep_reversal_2026-08-07T14-32-05.json</code></pre>
   "session_start_ms":  1735689600123,
   "session_start_iso": "2026-01-01T00:00:00.123Z",
   "stimulus":          "reversal",
-  "suite_version":     "1.2.0",
-  "engine_version":    "1.2.0",
+  "suite_version":     "1.2.1",
+  "engine_version":    "1.2.1",
   "trials":            [ ... per-event records ... ]
 }</code></pre>
 
@@ -2870,10 +2891,15 @@ flash_vep.html
       </p>
 
       <p><strong>Software citation:</strong></p>
-      <!-- TODO before release: add the Zenodo DOI line once the release is archived. -->
       <pre><code>Kremlacek, J. (2026). VEPeagle: a browser-based visual evoked potential
-stimulus suite (Version 1.2.0) [Computer software]. MIT License.
-https://github.com/Jan-Kremlacek/vepeagle</code></pre>
+stimulus suite (Version 1.2.1) [Computer software]. Zenodo.
+https://doi.org/10.5281/zenodo.24597797</code></pre>
+
+      <p>
+        The DOI above always resolves to the latest version. Each release also has a DOI of
+        its own, listed on the Zenodo page; cite that one when a paper describes a particular
+        version.
+      </p>
 
       <p>
         One version number covers the whole suite. The files are only ever used together, so
@@ -2970,7 +2996,7 @@ https://github.com/Jan-Kremlacek/vepeagle</code></pre>
 
     <!-- ════════════════════════ FOOTER ════════════════════════ -->
     <div class="doc-footer">
-      <span>VEPeagle — Manual v1.2.0</span>
+      <span>VEPeagle — Manual v1.2.1</span>
       <span>&copy; 2026 Jan Kremlacek &mdash; MIT License</span>
     </div>
 

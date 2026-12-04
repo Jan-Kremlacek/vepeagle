@@ -3,7 +3,7 @@
   Flash VEP Stimulus
   ==================
   Author : Jan Kremlacek
-  Version: 1.2.0
+  Version: 1.2.1
   License: MIT
 
   Description
@@ -438,7 +438,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
   <!-- Footer -->
   <div class="t-steel" style="margin-top:1.2em; padding-top:.7em; border-top: 1px solid rgba(255,255,255,.07); display:flex; justify-content:space-between; align-items:center; font-size:.72em; flex-wrap:wrap; gap:.3em" >
-    <span>Flash VEP Stimulus &nbsp;&mdash;&nbsp; v1.2.0</span>
+    <span>Flash VEP Stimulus &nbsp;&mdash;&nbsp; v1.2.1</span>
     <span style="display:flex; gap:.9em; flex-wrap:wrap;"><a id="gateBackLink" href="vep_gate.html" target="vep_gate" style="color:#7bc8e8; text-decoration:none;">VEP Gate</a> &middot; <a href="vep_log_analyzer.html" target="vep_analyzer" style="color:#7bc8e8; text-decoration:none;">Log Analyzer</a> &middot; <a href="manual.html#flash" target="vep_manual" style="color:#7bc8e8; text-decoration:none;">Help &amp; documentation</a></span>
     <span>&copy; 2026 Jan Kremlacek &mdash; MIT License</span>
   </div>
@@ -1748,10 +1748,8 @@ function draw() {
       measureSamples.push(deltaTime);
     }
     if (measureSamples.length >= MEASURE_FRAMES) {
-      // Median of samples (robust against occasional jank frames)
-      const sorted = [...measureSamples].sort((a, b) => a - b);
-      const medianDt = sorted[Math.floor(sorted.length / 2)];
-      measuredFPS = Math.round(1000 / medianDt * 10) / 10;  // 1 decimal
+      // Mean of the ordinary frame intervals (see VEP.frameRateHz)
+      measuredFPS = Math.round(VEP.frameRateHz(measureSamples) * 10) / 10;  // 1 decimal
       finaliseTiming();
       if (_isChild) _toParent({ type: 'vep_fps', fps: measuredFPS });
       // Update UI
@@ -1933,7 +1931,7 @@ function abortStimulation(download = false) {
 
 /* One number for the whole suite: the files are only ever used together, so a
    per-file version would say nothing useful. Bump it for any release. */
-const SUITE_VERSION = '1.2.0';
+const SUITE_VERSION = '1.2.1';
 
 /**
  * Name a log after the session it records, so several runs in one folder tell

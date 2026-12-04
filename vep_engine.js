@@ -4,7 +4,7 @@
    Loaded by each stimulus via a classic <script src="vep_engine.js"></script>
    (no ES module, so it works from file:// too). Exposes a single global `VEP`.
 
-   This is v1.2.0. Modules are extracted one at a time, each verified before the
+   This is v1.2.1. Modules are extracted one at a time, each verified before the
    next is moved, so the working reference is never broken blind.
    Roadmap: [x] watchdog, [x] calibration decode, [x] gamma LUT helpers,
    [x] child-window link (messaging + handshake + standalone window),
@@ -258,7 +258,33 @@
     return (w >= sw - 4) && (h >= sh - 4);
   };
 
-  VEP.version = '1.2.0';
+  VEP.version = '1.2.1';
+
+  /* ── Frame rate from a run of frame intervals ──────────────────────────
+     The median of single intervals is biased wherever the clock is coarse or
+     the frame start jitters: Firefox reports whole milliseconds, so the
+     intervals of a 60 Hz display read 16 or 17 ms, their median is 17 ms and
+     the rate 58.8 Hz. The mean of the intervals is not biased by the
+     rounding, but it is by outliers: the first interval of a measurement can
+     span the idle time before it (seconds), a missed frame spans two periods
+     and two callbacks can fall into one frame (well under a period). So the
+     period is the mean of the intervals that lie between 0.5 and 1.5 times
+     the median, which keeps every ordinary frame and drops the rest. */
+  VEP.framePeriodMs = function (dts) {
+    const d = (dts || []).filter(function (x) { return isFinite(x) && x > 0; });
+    if (!d.length) return 0;
+    const s = d.slice().sort(function (a, b) { return a - b; });
+    const med = s[s.length >> 1];
+    let sum = 0, n = 0;
+    for (let i = 0; i < d.length; i++) {
+      if (d[i] >= 0.5 * med && d[i] <= 1.5 * med) { sum += d[i]; n++; }
+    }
+    return n ? sum / n : med;
+  };
+  VEP.frameRateHz = function (dts) {
+    const p = VEP.framePeriodMs(dts);
+    return p > 0 ? 1000 / p : 0;
+  };
 
   /* ── Sync-dot colour in words, for the methods text and the summaries ──
      A trigger patch is usually one primary (for an RGB photodiode) or white
