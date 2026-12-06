@@ -261,6 +261,20 @@ html[data-theme="light"] button.secondary:disabled:hover {
       min-height: 1.3em;
     }
 .run-status.warn { color: var(--warn)}
+/* Session checks after the run (1.2.4) */
+.session-checks { margin: .45em 0 .2em; padding: .45em .7em; border: 1px solid var(--border-soft);
+      border-left: 4px solid var(--border); border-radius: .35em; font-size: .82em; color: var(--text-soft);
+      line-height: 1.5; background: var(--surface)}
+.session-checks.all-met { border-left-color: var(--ok)}
+.session-checks.has-fail { border-left-color: var(--danger)}
+.session-checks details { margin-top: .3em}
+.session-checks summary { cursor: pointer; color: var(--accent)}
+.session-checks table { margin: .4em 0; font-size: .95em; width: 100%}
+html .session-checks table td.ok { color: var(--ok); font-weight: 600; white-space: nowrap}
+html .session-checks table td.bad { color: var(--danger); font-weight: 600; white-space: nowrap}
+html .session-checks table td.na { color: var(--text-faint); white-space: nowrap}
+.session-checks-note { color: var(--text-mute); font-size: .92em}
+.session-checks-note a { color: var(--accent)}
 .log-row {
       display: flex; align-items: center; gap: .8em; flex-wrap: wrap;
       margin-top: .2em; padding-top: .55em;
@@ -1622,6 +1636,21 @@ html:where(.page-analyzer), :where(.page-analyzer) body{ margin: 0; padding: 0; 
     }
 :where(.page-analyzer) .summary-card .k{ color: var(--text-faint); font-size: .82em; letter-spacing: .03em; text-transform: uppercase}
 :where(.page-analyzer) .summary-card .v{ color: #fff; font-family: monospace; }
+/* Session checks (1.2.3) */
+:where(.page-analyzer) .checks-summary{ padding: .6em .9em; border-radius: .4em; margin-bottom: .8em;
+  border: 1px solid var(--border); border-left-width: 4px; background: var(--surface); color: var(--text)}
+:where(.page-analyzer) .checks-summary.all-met{ border-left-color: var(--ok)}
+:where(.page-analyzer) .checks-summary.has-fail{ border-left-color: var(--danger)}
+:where(.page-analyzer) table.checks{ width: 100%}
+html:where(.page-analyzer) table tr.checks-group td{ color: var(--accent); font-size: .8em; letter-spacing: .04em;
+  text-transform: uppercase; padding-top: .7em}
+html:where(.page-analyzer) table td.check-met{ color: var(--ok); font-weight: 600; white-space: nowrap}
+html:where(.page-analyzer) table td.check-not{ color: var(--danger); font-weight: 600; white-space: nowrap}
+html:where(.page-analyzer) table td.check-na{ color: var(--text-faint); white-space: nowrap}
+:where(.page-analyzer) .check-why{ color: var(--text-mute); font-size: .85em; margin-top: .2em; font-weight: 400}
+:where(.page-analyzer) .summary-card.checks-info{ margin-top: .9em; background: var(--surface); border-color: var(--border-soft)}
+:where(.page-analyzer) .checks-note a{ color: var(--accent)}
+:where(.page-analyzer) .checks-note{ color: var(--text-mute); font-size: .82em; margin: .6em 0 0; line-height: 1.5}
 
     /* Light mode needs its own pair here: the key was a pale blue and the value
        plain white, both of which vanish on a light page. */

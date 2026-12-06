@@ -354,7 +354,7 @@ function _refreshRunControls() {
 
 function _initRunControls() {
   _runControls = VEP.createRunControls({
-    onStart: _runStart, onResume: _runResume,
+    onStart: function () { _clearSessionChecks(); _runStart(); }, onResume: _runResume,
     onPause: _runPause, onStop: _runStop,
   });
   /* Toggling the Fullscreen checkbox changes the Start gate live, and an
@@ -393,6 +393,100 @@ function paramBool(name, fallback) {
   return !!fallback;
 }
 
+/* ── Session checks after the run (1.2.4) ─────────────────────────────────────
+   The same evaluation as the log analyzer (vep_checks.js), shown in the window
+   that controls the run: under the run-panel status line, one line with the
+   table under Details. A session in a separate stimulus window is evaluated
+   here, on the log it sends back, so nothing appears in front of the subject.
+   The result is also written into the log, as what the operator was shown;
+   the analyzer evaluates the log afresh. */
+let _lastLog = null;
+
+function _escChecks(s) {     // text content only: no attribute values pass through here
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function _evaluateChecks(log) {
+  if (typeof VEPChecks === 'undefined' || !log) return null;
+  try { return VEPChecks.evaluate(log, log.stimulus); } catch (e) { return null; }
+}
+
+function _attachSessionChecks(output) {
+  const r = _evaluateChecks(output);
+  if (!r) return;
+  output.session_checks = {
+    version: r.version, met: r.met, applicable: r.applicable,
+    not_met: r.checks.filter(function (c) { return c.status === 'not met'; }).map(function (c) { return c.label; }),
+    display_period_ms: r.basis.T_ms != null ? +r.basis.T_ms.toFixed(4) : null,
+    display_period_source: r.basis.source,
+  };
+}
+
+function _sessionChecksLine(log, how) {
+  const r = _evaluateChecks(log);
+  if (!r) return '';
+  const bad = r.checks.filter(function (c) { return c.status === 'not met'; });
+  return (how === 'stopped' ? 'Stopped session \u2014 ' : '') + 'Session checks: ' + r.met + ' of '
+    + r.applicable + ' criteria met' + (bad.length ? ' \u2014 not met: '
+    + bad.map(function (c) { return c.label; }).join('; ') : '') + '.';
+}
+
+function _sessionChecksEl() {
+  let el = document.getElementById('sessionChecks');
+  if (!el) {
+    const st = document.getElementById('runStatus');
+    if (!st) return null;
+    el = document.createElement('div');
+    el.id = 'sessionChecks';
+    st.insertAdjacentElement('afterend', el);
+  }
+  return el;
+}
+
+function _clearSessionChecks() {
+  _lastLog = null;
+  const el = document.getElementById('sessionChecks');
+  if (el) { el.innerHTML = ''; el.className = ''; el.style.display = 'none'; }
+}
+
+function _showSessionChecks(log, how) {
+  const el = _sessionChecksEl();
+  if (!el) return;
+  el.style.display = '';
+  if (!log) {
+    if (how === 'complete') {
+      el.className = 'session-checks info';
+      el.textContent = 'Session checks: tick Save log to have the session checked.';
+    } else _clearSessionChecks();
+    return;
+  }
+  if (typeof VEPChecks === 'undefined') {
+    el.className = 'session-checks info';
+    el.textContent = 'Session checks are not available: vep_checks.js was not found beside this page.';
+    return;
+  }
+  const r = _evaluateChecks(log);
+  if (!r) {
+    el.className = 'session-checks info';
+    el.textContent = 'Session checks could not be computed from this log.';
+    return;
+  }
+  const bad = r.checks.filter(function (c) { return c.status === 'not met'; });
+  const rows = r.checks.map(function (c) {
+    const mark = c.status === 'met' ? '\u2713 met' : c.status === 'not met' ? '\u2717 not met' : '\u2014 n/a';
+    const cls = c.status === 'met' ? 'ok' : c.status === 'not met' ? 'bad' : 'na';
+    return '<tr><td>' + _escChecks(c.label) + '</td><td>' + _escChecks(c.criterion) + '</td><td>'
+      + _escChecks(c.value) + '</td><td class="' + cls + '">' + mark + '</td></tr>';
+  }).join('');
+  el.className = 'session-checks ' + (bad.length ? 'has-fail' : 'all-met');
+  el.innerHTML = '<div class="session-checks-line">' + _escChecks(_sessionChecksLine(log, how)) + '</div>'
+    + '<details><summary>Details</summary><table><thead><tr><th>Check</th><th>Criterion</th>'
+    + '<th>Value</th><th>Result</th></tr></thead><tbody>' + rows + '</tbody></table>'
+    + '<div class="session-checks-note">Criteria are conventions of this suite, not ISCEV requirements; '
+    + 'the photodiode remains the reference for the time of each event. The log analyzer gives the full '
+    + 'report (<a href="manual.html#checks" target="vep_manual">Session checks</a>).</div></details>';
+}
+
 /**
  * Close down after an autostart run: report where the log went, then close the
  * window — but only after a pause long enough to read it.
@@ -411,6 +505,8 @@ function _autostartFinish(savedAs) {
   wrap.innerHTML = '<div style="font-size:1.6rem; font-weight:600;">FINISHED</div>'
     + '<div>' + (savedAs ? 'Log prepared as <code>' + savedAs + '</code>'
                          : 'No log was written \u2014 logging was off.') + '</div>'
+    + (savedAs && _lastLog ? '<div style="color:#c8d6e5; font-size:.95em;">'
+         + _escChecks(_sessionChecksLine(_lastLog, 'complete')) + '</div>' : '')
     + '<div id="autostartCountdown" style="color:#8fa6bd; font-size:.9em;"></div>';
   document.body.appendChild(wrap);
   const cd = document.getElementById('autostartCountdown');

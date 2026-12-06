@@ -69,9 +69,18 @@ with sync_playwright() as p:
         with page.expect_download(timeout=30000) as dl:
             page.click('#runStartBtn')
         log = json.load(open(dl.value.path()))
+        try:
+            page.wait_for_function("(document.getElementById('sessionChecks') || {}).textContent"
+                                   " && document.getElementById('sessionChecks').textContent.indexOf('criteria met') >= 0", timeout=5000)
+        except Exception: pass
+        sc = page.evaluate("(document.getElementById('sessionChecks') || {}).textContent || ''")
+        check('Session checks:' in sc and 'criteria met' in sc, key + ': controlling window shows the session checks after a child run')
+        check(child.evaluate("!document.getElementById('sessionChecks')"), key + ': nothing added to the stimulus window')
+        sch = log.get('session_checks') or {}
+        check(sch.get('applicable', 0) > 0 and 'not_met' in sch, key + ': log carries session_checks')
         sync = log.get('sync', {})
         check(sync.get('colour') == '#0000ff', key + ': log sync.colour = #0000ff (' + str(sync.get('colour')) + ')')
-        check(log.get('suite_version') == '1.2.2' and log.get('engine_version') == '1.2.2', key + ': version 1.2.2 in log')
+        check(log.get('suite_version') == '1.2.4' and log.get('engine_version') == '1.2.4', key + ': version 1.2.4 in log')
         check(sync.get('dot_size') == 50, key + ': log sync.dot_size = 50 (' + str(sync.get('dot_size')) + ')')
         check(isinstance(log.get('masks', {}).get('quadrants'), dict) and 'colour' in log.get('fixation', {}),
               key + ': unified fixation/masks schema')
@@ -95,6 +104,7 @@ with sync_playwright() as p:
         p2.wait_for_function("document.body.innerText.indexOf('FINISHED') >= 0", timeout=10000)
         txt = p2.inner_text('body')
         check('Log prepared as' in txt, key + ': autostart natural end shows FINISHED + log name')
+        check('Session checks:' in txt, key + ': autostart FINISHED screen shows the session checks')
         check(not errors, key + ': no page errors ' + '; '.join(errors))
         ctx.close()
     b.close()

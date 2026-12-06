@@ -70,6 +70,7 @@
        See THIRD_PARTY.md and p5.js-LICENSE.txt. -->
   <script src="p5.min.js"></script>
 <script src="vep_engine.js"></script>
+<script src="vep_checks.js"></script>
 <script src="vep_page.js"></script>
 <script>
 /* Without the engine a stimulus page cannot do anything: run control, the
@@ -476,7 +477,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
   <!-- Footer -->
   <div class="t-steel" style="margin-top:1.2em; padding-top:.7em; border-top: 1px solid rgba(255,255,255,.07); display:flex; justify-content:space-between; align-items:center; font-size:.72em; flex-wrap:wrap; gap:.3em" >
-    <span>Pattern-Reversal VEP Stimulus &nbsp;&mdash;&nbsp; v1.2.2</span>
+    <span>Pattern-Reversal VEP Stimulus &nbsp;&mdash;&nbsp; v1.2.4</span>
     <span style="display:flex; gap:.9em; flex-wrap:wrap;"><a id="gateBackLink" href="vep_gate.html" target="vep_gate" style="color:#7bc8e8; text-decoration:none;">VEP Gate</a> &middot; <a href="vep_log_analyzer.html" target="vep_analyzer" style="color:#7bc8e8; text-decoration:none;">Log Analyzer</a> &middot; <a href="manual.html#reversal" target="vep_manual" style="color:#7bc8e8; text-decoration:none;">Help &amp; documentation</a></span>
     <span>&copy; 2026 Jan Kremlacek &mdash; MIT License</span>
   </div>
@@ -2428,6 +2429,7 @@ function endSession() {
   document.getElementById('overlay').style.display = 'flex';
   if (enableLogging && logData.length) downloadLog();
   _restoreMainWindow('Session complete \u2014 log saved.');
+  _showSessionChecks(enableLogging && logData.length ? _lastLog : null, 'complete');
 }
 
 /* Return the settings (main) window to its pre-stimulation state. */
@@ -2470,11 +2472,12 @@ function abortStimulation(download = false) {
      does, reporting what was saved. */
   if (_isAutostart) { _autostartFinish(_savedAs); return; }
   _restoreMainWindow('Stopped.');
+  _showSessionChecks(_savedAs ? _lastLog : null, 'stopped');
 }
 
 /* One number for the whole suite: the files are only ever used together, so a
    per-file version would say nothing useful. Bump it for any release. */
-const SUITE_VERSION = '1.2.2';
+const SUITE_VERSION = '1.2.4';
 
 /**
  * Name a log after the session it records, so several runs in one folder tell
@@ -2586,6 +2589,8 @@ function downloadLog() {
     trials           : logData,
   };
 
+  _lastLog = output;
+  _attachSessionChecks(output);
   if (_isChild) {
     /* Child window: transmit the COMPLETE log object (metadata + trials) to the
        parent, which saves it — rather than downloading from the child itself.
@@ -3128,14 +3133,16 @@ window.addEventListener('message', function(e) {
       _rendererDecided = false; _childUseWebGL = null;
       _runControls.set('idle', 'Stimulus window: session complete \u2014 log saved.');
       _refreshRunControls();
-      if (d.log) _downloadLogData(d.log); break;
+      if (d.log) _downloadLogData(d.log);
+      _showSessionChecks(d.log, 'complete'); break;
     case 'vep_aborted':
       _rendererDecided = false; _childUseWebGL = null;
       _runControls.set('idle', 'Stimulus window: stopped'
         + (d.log ? ' \u2014 partial log saved.' : '.'));
       _refreshRunControls();
       if (d.log && ((d.log.trials && d.log.trials.length) ||
-                    (d.log.flashes && d.log.flashes.length))) _downloadLogData(d.log); break;
+                    (d.log.flashes && d.log.flashes.length))) _downloadLogData(d.log);
+      _showSessionChecks(d.log, 'stopped'); break;
   }
 });
 

@@ -108,6 +108,10 @@ with sync_playwright() as p:
         with page.expect_download(timeout=30000) as dl:
             page.click('#runStartBtn')
         log = json.load(open(dl.value.path()))
+        page.wait_for_timeout(300)
+        sc = page.evaluate("(document.getElementById('sessionChecks') || {}).textContent || ''")
+        check('Session checks:' in sc and 'criteria met' in sc, f'{renderer}: session checks shown under the status line')
+        check(isinstance(log.get('session_checks'), dict), f'{renderer}: log carries session_checks')
         rec = page.evaluate('window.__rec')
         seed = log['sequence']['seed']
         check(seed >= 1 and str(seed) == page.input_value('#seed'), f'seed drawn, shown and logged ({seed})')

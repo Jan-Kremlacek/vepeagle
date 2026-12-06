@@ -2,7 +2,7 @@
   VEPeagle — session checks
   =========================
   Author : Jan Kremlacek
-  Version: 1.2.3
+  Version: 1.2.4
   License: MIT
 
   Evaluates a stimulus log against explicit timing criteria and returns a list
@@ -279,7 +279,7 @@
 
     const met = checks.filter(c => c.status === 'met').length;
     const notMet = checks.filter(c => c.status === 'not met').length;
-    return { version: '1.2.3', criteria: Object.assign({}, C), basis: { T_ms: T, source: B.source,
+    return { version: '1.2.4', criteria: Object.assign({}, C), basis: { T_ms: T, source: B.source,
              declared_hz: B.declared, used_hz: B.usedHz }, checks, info, met, notMet,
              applicable: met + notMet };
   }

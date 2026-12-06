@@ -4,7 +4,7 @@
    Loaded by each stimulus via a classic <script src="vep_engine.js"></script>
    (no ES module, so it works from file:// too). Exposes a single global `VEP`.
 
-   This is v1.2.2. Modules are extracted one at a time, each verified before the
+   This is v1.2.4. Modules are extracted one at a time, each verified before the
    next is moved, so the working reference is never broken blind.
    Roadmap: [x] watchdog, [x] calibration decode, [x] gamma LUT helpers,
    [x] child-window link (messaging + handshake + standalone window),
@@ -258,7 +258,7 @@
     return (w >= sw - 4) && (h >= sh - 4);
   };
 
-  VEP.version = '1.2.2';
+  VEP.version = '1.2.4';
 
   /* ── Frame rate from a run of frame intervals ──────────────────────────
      The intervals are turned back into frame timestamps, each timestamp is

@@ -12,7 +12,7 @@ const path = require('path');
 const p5 = ['width', 'height', 'windowWidth', 'windowHeight', 'frameCount', 'deltaTime',
   'millis', 'loop', 'noLoop', 'cursor', 'noCursor', 'frameRate', 'resizeCanvas',
   'createCanvas', 'pixelDensity', 'drawingContext', 'random', 'TWO_PI', 'PI'];
-const g = {...globals.browser, ...globals.es2021, VEP: 'readonly'};
+const g = {...globals.browser, ...globals.es2021, VEP: 'readonly', VEPChecks: 'readonly'};
 p5.forEach(k => { g[k] = 'writable'; });
 // globals 15 lists `model` as a browser global (a non-standard Chrome property);
 // the calibration page declares its own, which is not a redeclaration.
@@ -29,7 +29,7 @@ const config = {
 };
 
 // Shared script files other than the engine (which is linted on its own).
-const SHARED = new Set(['vep_page.js']);
+const SHARED = new Set(['vep_page.js', 'vep_checks.js']);
 
 const linter = new Linter();
 let errors = 0;

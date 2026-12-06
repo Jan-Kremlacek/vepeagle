@@ -3,7 +3,7 @@
   VEPeagle — User Manual
   ================================
   Author : Jan Kremlacek
-  Version: 1.2.2
+  Version: 1.2.4
   License: MIT
 
   Companion documentation for the five-file VEP stimulus suite:
@@ -54,7 +54,7 @@
   <!-- ════════════════════════ SIDEBAR ════════════════════════ -->
   <aside class="sidebar">
     <h1>VEPeagle</h1>
-    <div class="sub">Manual · suite v1.2.2</div>
+    <div class="sub">Manual · suite v1.2.4</div>
 
     <nav>
       <h2>Start here</h2>
@@ -190,6 +190,11 @@
                   full-screen handling, refresh-rate probing, color pairs, the copyable
                   link and report.</td>
               <td>Required by all five stimuli</td></tr>
+          <tr><td><code>vep_checks.js</code></td>
+              <td>Session checks: realized durations against their schedule and frame
+                  delivery against the display, each criterion met or not met.</td>
+              <td>Loaded by the log analyzer and the five stimuli; without it the
+                  checks are not shown, and nothing else changes</td></tr>
           <tr><td><code>vep.css</code></td>
               <td>Every style in the suite: the color palette for the light and dark
                   themes, the rules the pages share, then one section per page, scoped by
@@ -298,7 +303,8 @@
         The shared files have to sit beside the pages: every page loads
         <code>vep.css</code>, the gate and the calibration page load
         <code>vep_engine.js</code>, and the five stimuli load <code>vep_engine.js</code>,
-        <code>vep_page.js</code> and <code>p5.min.js</code>. A missing file is reported
+        <code>vep_page.js</code> and <code>p5.min.js</code>, and the five stimuli and the log
+        analyzer load <code>vep_checks.js</code>. A missing file is reported
         rather than failing quietly: the gate says so in its calibration status line, and a
         stimulus page names the file in its status line and keeps Start disabled. Without
         <code>vep.css</code> the pages still load, but unstyled; put it back before
@@ -505,7 +511,7 @@
       </p>
       <p>
         When the run ends, by completion or by <kbd>Ctrl</kbd>+<kbd>Space</kbd>, the window
-        shows FINISHED and the name of the saved log, waits until the file has been saved, then
+        shows FINISHED, the name of the saved log and the session checks, waits until the file has been saved, then
         counts down five seconds and closes itself. A click during the countdown keeps it open.
         Only a window opened by the gate's link can be closed this way; any other says so and
         stays open.
@@ -554,7 +560,11 @@
       <p>
         One panel at the top of every stimulus page drives the run, whichever surface is
         presenting. Underneath the buttons a status line reports two things at once: the state
-        of the stimulus window and the state of the run.
+        of the stimulus window and the state of the run. After a run that wrote a log, a line
+        under it gives the <a href="#checks">session checks</a> — how many criteria the session
+        met and which it did not — with the table under <em>Details</em>. When the stimulus ran
+        in a separate window, the summary appears here, in the controlling window, and nothing
+        is added to the stimulus window in front of the subject.
       </p>
 
       <table>
@@ -1079,7 +1089,7 @@ ppd        = 0.9949 / 0.02760   = 36.05 px/deg</code></pre>
   "L_min_cdm2":       0.20,
   "monitor_note":     "Lab CRT, 80 % brightness",
   "calibration_date": "2026-05-11T12:34:56.789Z",
-  "software_version": "1.2.2",
+  "software_version": "1.2.4",
   "measured_grey": [
     {"V": 0,   "L": 0.20},
     {"V": 16,  "L": 0.51},
@@ -2203,9 +2213,10 @@ vep_reversal_2026-08-07T14-32-05.json</code></pre>
   "session_start_ms":  1735689600123,
   "session_start_iso": "2026-01-01T00:00:00.123Z",
   "stimulus":          "reversal",
-  "suite_version":     "1.2.2",
-  "engine_version":    "1.2.2",
-  "trials":            [ ... per-event records ... ]
+  "suite_version":     "1.2.4",
+  "engine_version":    "1.2.4",
+  "trials":            [ ... per-event records ... ],
+  "session_checks":    { met, applicable, not_met, display_period_ms, ... }
 }</code></pre>
 
       <p>
@@ -2329,6 +2340,58 @@ vep_reversal_2026-08-07T14-32-05.json</code></pre>
         <li><strong>Motion:</strong> real MOVE duration, real HOLD duration, frames per MOVE,
           plus direction balance (expanding vs. contracting)</li>
       </ul>
+
+      <h3 id="checks">Session checks</h3>
+      <p>
+        Above the statistics, the analyzer tests the session against stated criteria and
+        reports how many it met, naming those it did not. The same test runs when a session
+        ends: the stimulus page shows the result under the status line of its run panel (in
+        the controlling window when the stimulus ran in a separate one), an autostart run
+        shows it on its FINISHED screen, and the log keeps it as <code>session_checks</code>,
+        a record of what the operator was shown; the analyzer evaluates the log afresh. The
+        test lives in <code>vep_checks.js</code>, which must sit beside the pages. Each realized duration
+        is compared with its schedule — the number of frames the page planned, times the frame
+        period it planned with — and the tolerances are counted in frames of the display.
+      </p>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Check</th><th>Criterion</th><th>When it is not met</th></tr></thead>
+        <tbody>
+          <tr><td>Events on schedule (each duration or interval)</td><td>&ge; 95% within &plusmn;0.5 frame</td>
+              <td>Frames were delivered late or missed during the session.</td></tr>
+          <tr><td>Mean offset from schedule</td><td>within &plusmn;0.5 frame</td>
+              <td>A systematic offset: the stimulus rate or duration differs from the one set.</td></tr>
+          <tr><td>Largest single deviation</td><td>&le; 2 frames</td>
+              <td>A stall: the browser held a frame for several display periods.</td></tr>
+          <tr><td>Measured intervals lasting one display frame</td><td>&ge; 95%</td>
+              <td>The browser skipped display frames already in the measurement before the session.</td></tr>
+          <tr><td>Frames locked to the display refresh</td><td>residual SD &le; 5% of a frame</td>
+              <td>Frames were not synchronized with the display. Tearing is then possible, and the
+                  sync dot and the screen center may change in different refreshes.</td></tr>
+          <tr><td>Scheduling rate equals the display rate</td><td>within &plusmn;1%</td>
+              <td>Durations were counted in frames of a rate the display did not run at.</td></tr>
+        </tbody>
+      </table></div>
+      <p>
+        The display frame period comes from <em>Display refresh (Hz)</em> when it was entered;
+        otherwise from the frame intervals measured before the session (the shortest regular
+        interval, refined by a least-squares fit of the frame timestamps against whole frame
+        numbers); and for logs written before 1.2.2, which carry no intervals, from the
+        scheduling rate, in which case the last three checks are not applicable. Entering the
+        refresh rate makes the tolerances exact. Below the checks the analyzer lists what is
+        information rather than a criterion: the frame period and its source, whether the
+        refresh rate was entered, the scheduling rate and how it was obtained, pauses, full
+        screen, renderer parity, and whether luminance was measured.
+      </p>
+      <div class="note">
+        <strong>What the checks do not cover.</strong> The log records when the browser handed
+        each frame to the display, not when light left the screen; the photodiode remains the
+        reference for the time of each event. Because every event is marked by the photodiode,
+        a late frame changes the stimulus rate or duration but not the latency of the averaged
+        response — unless frames are not synchronized with the display. The criteria are
+        conventions of this suite, not ISCEV requirements; the stimulus itself (for example
+        2.0 &plusmn; 0.2 reversals/s) is checked against the standard with the values in the
+        statistics table.
+      </div>
     </section>
 
 
@@ -2902,7 +2965,7 @@ flash_vep.html
 
       <p><strong>Software citation:</strong></p>
       <pre><code>Kremlacek, J. (2026). VEPeagle: a browser-based visual evoked potential
-stimulus suite (Version 1.2.2) [Computer software]. Zenodo.
+stimulus suite (Version 1.2.4) [Computer software]. Zenodo.
 https://doi.org/10.5281/zenodo.24597797</code></pre>
 
       <p>
@@ -3006,7 +3069,7 @@ https://doi.org/10.5281/zenodo.24597797</code></pre>
 
     <!-- ════════════════════════ FOOTER ════════════════════════ -->
     <div class="doc-footer">
-      <span>VEPeagle — Manual v1.2.2</span>
+      <span>VEPeagle — Manual v1.2.4</span>
       <span>&copy; 2026 Jan Kremlacek &mdash; MIT License</span>
     </div>
 

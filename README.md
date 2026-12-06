@@ -63,6 +63,7 @@ order can be reconstructed from the log alone.
 | `manual.html` | Reference documentation |
 | `vep_engine.js` | Shared code: rendering, luminance model, run control |
 | `vep_page.js` | Page machinery the five stimulus pages share verbatim |
+| `vep_checks.js` | Session checks, shown after each run and in the log analyzer: realized durations and frame delivery against stated criteria |
 | `vep.css` | Every style in the suite: the color palette for both themes, the shared rules, then one section per page |
 | `p5.min.js` | p5.js 1.9.3, bundled (LGPL-2.1, see `THIRD_PARTY.md`) |
 
@@ -86,6 +87,7 @@ pip install playwright && python3 -m playwright install chromium
 
 bash tests/check.sh              # static checks over every page and the engine
 node tests/test_engine.js
+node tests/test_checks.js
 python3 tests/test_gate.py
 python3 tests/test_stim.py
 python3 tests/test_oddball.py
@@ -102,7 +104,7 @@ hardware, in fullscreen, or with a photodiode attached.
 
 ```
 Kremlacek, J. (2026). VEPeagle: a browser-based visual evoked potential
-stimulus suite (Version 1.2.2) [Computer software]. Zenodo.
+stimulus suite (Version 1.2.4) [Computer software]. Zenodo.
 https://doi.org/10.5281/zenodo.24597797
 ```
 

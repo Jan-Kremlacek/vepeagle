@@ -23,6 +23,12 @@ with sync_playwright() as p:
     old = pg.evaluate("buildSessionSummary('reversal', {params:{}, sync:{dot_size:32, syncDotFrames:2}, trials:[]})")
     check('50 px · #0000ff · 2 frames' in new, 'analyzer sync-dot row: size, colour and frames')
     check('white before v1.1.0' in old, 'analyzer names the default colour for a 1.0.0 log')
+    ck = pg.evaluate("""() => {
+      processLog({stimulus: 'reversal', params: {halfPeriodFrames: 30, measuredFPS: 60},
+                  trials: [0, 1, 2, 3].map(i => ({trial: i + 1, half_period_frames: 30, time_ms: i * 500}))}, 't.json');
+      return [document.getElementById('checksMeta').textContent, document.getElementById('checksBlock').innerText]; }""")
+    check(ck[0] == '3 of 3 met' and 'not in this log' in ck[1] and 'criteria met' in ck[1],
+          'analyzer session checks on a log without frame intervals: ' + ck[0])
     # parity page round trip for each stimulus
     pg.goto(ROOT + 'webgl_parity_test.html')
     for stim in STIMS:

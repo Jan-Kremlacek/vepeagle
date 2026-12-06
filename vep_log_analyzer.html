@@ -3,7 +3,7 @@
   VEP Log Analyzer
   ================
   Author : Jan Kremlacek
-  Version: 1.2.2
+  Version: 1.2.4
   License: MIT
 
   Description
@@ -14,6 +14,9 @@
     • Mean ± SD (parametric)
     • n, min, max
   Generates a descriptive table and an APA-style methods/results paragraph.
+  Session checks (vep_checks.js, from 1.2.3): realized durations against
+  their schedule and frame delivery against the display, each criterion
+  met or not met, listed above the statistics.
 
   Detected stimulus types and metrics:
     Flash     : inter-flash interval, flash duration
@@ -76,6 +79,15 @@
   <!-- ══ RESULTS ══ -->
   <div id="results" style="display:none;">
 
+    <!-- Session checks -->
+    <div class="section">
+      <div class="section-head">
+        <div class="section-title">Session checks</div>
+        <span class="section-meta" id="checksMeta"></span>
+      </div>
+      <div id="checksBlock"></div>
+    </div>
+
     <!-- Session summary -->
     <div class="section">
       <div class="section-head">
@@ -112,7 +124,7 @@
 
   <!-- Footer with help link -->
   <div class="doc-footer">
-    <span>VEP Log Analyzer &nbsp;&mdash;&nbsp; v1.2.2</span>
+    <span>VEP Log Analyzer &nbsp;&mdash;&nbsp; v1.2.4</span>
     <span><a href="manual.html#log" target="vep_manual">Help &amp; documentation</a></span>
     <span>&copy; 2026 Jan Kremlacek &mdash; MIT License</span>
   </div>
@@ -121,6 +133,7 @@
 </div>
 
 
+<script src="vep_checks.js"></script>
 <script>
 'use strict';
 
@@ -850,6 +863,49 @@ function buildAPA(stim, log, metrics) {
    Rendering — session summary card
    ══════════════════════════════════════════════════════════════════════════ */
 
+/* ══════════════════════════════════════════════════════════════════════════
+   Session checks — the criteria and their evaluation live in vep_checks.js,
+   so that a stimulus page can run the same test on the log it has just built.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+function buildChecks(stim, log) {
+  if (typeof VEPChecks === 'undefined') {
+    return { meta: 'not available',
+      html: '<div class="checks-note">vep_checks.js was not found beside the analyzer, ' +
+            'so the session checks are not shown. The statistics below are unaffected.</div>' };
+  }
+  const r = VEPChecks.evaluate(log, stim);
+  const failed = r.checks.filter(c => c.status === 'not met');
+  const html = [];
+  html.push(`<div class="checks-summary ${failed.length ? 'has-fail' : 'all-met'}">` +
+    `<strong>${r.met} of ${r.applicable} criteria met</strong>` +
+    (failed.length ? ' — not met: ' + failed.map(c => escapeHTML(c.label)).join('; ') : '') + '</div>');
+  html.push('<div class="table-wrap"><table class="checks"><thead><tr>' +
+    '<th>Check</th><th>Criterion</th><th>Value</th><th>Result</th></tr></thead><tbody>');
+  let group = null;
+  for (const c of r.checks) {
+    if (c.group !== group) {
+      group = c.group;
+      html.push(`<tr class="checks-group"><td colspan="4">${escapeHTML(group)}</td></tr>`);
+    }
+    const cls  = c.status === 'met' ? 'check-met' : c.status === 'not met' ? 'check-not' : 'check-na';
+    const mark = c.status === 'met' ? '\u2713 met' : c.status === 'not met' ? '\u2717 not met' : '\u2014 n/a';
+    html.push(`<tr><td class="metric-name">${escapeHTML(c.label)}` +
+      (c.note ? `<div class="check-why">${escapeHTML(c.note)}</div>` : '') + '</td>' +
+      `<td class="metric-target">${escapeHTML(c.criterion)}</td>` +
+      `<td class="numeric">${escapeHTML(c.value)}</td><td class="${cls}">${mark}</td></tr>`);
+  }
+  html.push('</tbody></table></div>');
+  html.push('<div class="summary-card checks-info">' +
+    r.info.map(([k, v]) => `<div class="k">${escapeHTML(k)}</div><div class="v">${escapeHTML(v)}</div>`).join('') +
+    '</div>');
+  html.push('<div class="checks-note">The criteria are conventions of this suite, not ISCEV ' +
+    'requirements. They assess when the browser delivered frames, as the log records it; the ' +
+    'photodiode on the sync dot remains the reference for the time of each event. See ' +
+    '<a href="manual.html#checks" target="vep_manual">Session checks</a> in the manual.</div>');
+  return { meta: `${r.met} of ${r.applicable} met`, html: html.join('') };
+}
+
 function buildSessionSummary(stim, log) {
   const p   = log.params || {};
   const cal = log.calibration || {};
@@ -1028,6 +1084,10 @@ function processLog(log, filename) {
 
   document.getElementById('summaryCard').innerHTML = buildSessionSummary(stim, log);
   document.getElementById('sessionMeta').textContent = filename || '';
+
+  const ck = buildChecks(stim, log);
+  document.getElementById('checksBlock').innerHTML = ck.html;
+  document.getElementById('checksMeta').textContent = ck.meta;
 
   document.getElementById('statsBlock').innerHTML = buildTable(metrics, log);
   document.getElementById('apaBlock').textContent = buildAPA(stim, log, metrics);

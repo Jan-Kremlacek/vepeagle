@@ -4,7 +4,7 @@ set -e
 cd "$(dirname "$0")/.."
 TMPJS="$(mktemp -t vepcheck.XXXXXX).js"
 export TMPJS
-for js in vep_engine.js $(ls vep_page.js 2>/dev/null); do node --check "$js" && echo "$js syntax OK"; done
+for js in vep_engine.js $(ls vep_page.js vep_checks.js 2>/dev/null); do node --check "$js" && echo "$js syntax OK"; done
 python3 - <<'PY'
 import re,subprocess,glob,collections,os,sys
 problems=0
@@ -25,5 +25,5 @@ for f in sorted(glob.glob('*.html')):
     problems+=bad+(o!=c)+len(d)
 sys.exit(1 if problems else 0)
 PY
-python3 check_consts.py *.html vep_engine.js $(ls vep_page.js 2>/dev/null)
-node tests/lint.js *.html vep_engine.js $(ls vep_page.js 2>/dev/null)
+python3 check_consts.py *.html vep_engine.js $(ls vep_page.js vep_checks.js 2>/dev/null)
+node tests/lint.js *.html vep_engine.js $(ls vep_page.js vep_checks.js 2>/dev/null)

@@ -6,6 +6,41 @@ one version number across all of its files.
 
 ## [Unreleased]
 
+## [1.2.4] — 2026-12-06
+
+### Added
+- Session checks after the run. When a session ends, completed or stopped,
+  the stimulus page shows the result of the session checks under the status
+  line of its run panel — how many criteria were met and which were not —
+  with the table under *Details*. When the stimulus ran in a separate window,
+  the controlling window evaluates the log it receives and shows the summary
+  there; nothing is added to the stimulus window in front of the subject. An
+  autostart run shows the line on its FINISHED screen. Without *Save log*
+  the panel says that the session was not checked.
+- The log records the result as `session_checks` (criteria met, applicable,
+  the names of those not met, and the display frame period with its source),
+  as a record of what the operator was shown. The log analyzer still
+  evaluates every log afresh.
+
+## [1.2.3] — 2026-12-06
+
+### Added
+- Session checks in the log analyzer (`vep_checks.js`). Above the statistics
+  the analyzer reports how many stated criteria the session met and names the
+  others: events on schedule (≥ 95% within ±0.5 display frame), mean offset
+  from the schedule (±0.5 frame), largest single deviation (≤ 2 frames), and,
+  from the frame intervals measured before the session, the share lasting one
+  display frame (≥ 95%), whether frames are locked to the display refresh
+  (residual SD ≤ 5% of a frame) and whether the scheduling rate equals the
+  display rate (±1%). Tolerances are in frames of the display, taken from
+  *Display refresh (Hz)* when entered, otherwise from the measured intervals.
+  Logs written before 1.2.2 get the timing checks only. On the Windows 11
+  laptop logs (120 Hz) the checks separate sessions in Chrome (all met), a
+  Firefox session whose frames were not synchronized with the display, and
+  one in which Firefox delivered about 69 frames/s and the session was
+  scheduled at 70 Hz.
+- `tests/test_checks.js`: the checks on synthetic logs.
+
 ## [1.2.2] — 2026-12-05
 
 ### Fixed

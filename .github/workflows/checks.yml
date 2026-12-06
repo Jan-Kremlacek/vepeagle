@@ -35,6 +35,9 @@ jobs:
       - name: Engine unit tests
         run: node tests/test_engine.js
 
+      - name: Session-check unit tests
+        run: node tests/test_checks.js
+
       - name: Browser battery
         run: |
           python tests/test_gate.py
