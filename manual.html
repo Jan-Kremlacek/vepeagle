@@ -3,7 +3,7 @@
   VEPeagle — User Manual
   ================================
   Author : Jan Kremlacek
-  Version: 1.2.1
+  Version: 1.2.2
   License: MIT
 
   Companion documentation for the five-file VEP stimulus suite:
@@ -54,7 +54,7 @@
   <!-- ════════════════════════ SIDEBAR ════════════════════════ -->
   <aside class="sidebar">
     <h1>VEPeagle</h1>
-    <div class="sub">Manual · suite v1.2.1</div>
+    <div class="sub">Manual · suite v1.2.2</div>
 
     <nav>
       <h2>Start here</h2>
@@ -823,18 +823,24 @@ ppd        = 0.9949 / 0.02760   = 36.05 px/deg</code></pre>
       <details>
         <summary>The technical version: how the rate is measured</summary>
         <p>
-          The stimulus runs in a measurement state for 60 frames with
+          The stimulus runs in a measurement state for about one second with
           <code>frameRate(999)</code>, which removes p5.js's internal throttle so the renderer
-          follows the browser's <code>requestAnimationFrame</code> callback directly rather than
-          a library-imposed cadence. The interval between successive frames is recorded, and the
-          rate is computed from the mean of the intervals that lie between half and one and a
-          half times their median.
+          follows the browser's <code>requestAnimationFrame</code> callback directly. The
+          timestamps the browser gives each frame are recorded; they mark the frame rather than
+          the moment the drawing code happened to run. Each timestamp is given the whole frame
+          number nearest to it, counted from the start, and the frame period is the slope of the
+          timestamps against those numbers (a least-squares line). A late frame then misplaces
+          only itself, and a missed frame simply skips a number. Intervals longer than four
+          frames — the idle time before the measurement — split the run into parts that are
+          fitted together.
         </p>
         <p>
-          Neither the median nor the plain mean of all intervals would do: the median is biased
-          where the browser's clock is coarse, and a plain mean is pulled by outliers — the idle
-          time before the first frame, a missed frame, or two callbacks within one frame. The
-          figures are below.
+          The result is then taken to the display's nominal rate: to the rate entered under
+          <em>Display refresh (Hz)</em> when the measurement agrees with it within 5%, or else to
+          the nearest common refresh rate (60, 75, 120, 144 Hz and others) within 2%. Displays
+          run at fixed nominal rates, and since durations are whole frames, at 120 Hz an error of
+          0.8% already changes a 60-frame half-period by one frame. The log records the measured
+          rate, which rate was used and why, and the measured intervals.
         </p>
       </details>
 
@@ -889,11 +895,14 @@ ppd        = 0.9949 / 0.02760   = 36.05 px/deg</code></pre>
       </div>
 
       <div class="math">
-        measuredFPS  =  1000 / mean(&Delta;t<sub>i</sub>),  0.5&middot;m &le; &Delta;t<sub>i</sub> &le; 1.5&middot;m
+        measured rate  =  1000 &middot; &Sigma;k<sub>i</sub> / &Sigma;&Delta;t<sub>i</sub>,  k<sub>i</sub> = round(&Delta;t<sub>i</sub> / m),  &Delta;t<sub>i</sub> &le; 4m
       </div>
 
       <p>
-        &Delta;t<sub>i</sub> are the 60 intervals between consecutive frames and m their median.
+        &Delta;t<sub>i</sub> are the intervals between consecutive frame timestamps over about
+        one second, m their median and k<sub>i</sub> the number of display frames each spans.
+        The rate used for scheduling is the entered or the nearest common refresh rate when the
+        measurement agrees with it (see above), otherwise the measured rate.
       </p>
 
       <p>
@@ -913,15 +922,16 @@ ppd        = 0.9949 / 0.02760   = 36.05 px/deg</code></pre>
         <summary>Why not the median, or the plain mean?</summary>
         <p>
           A single 33 ms frame from a browser hiccup among 60 frames of 16.67 ms would shift
-          the plain mean from 60.0 Hz to 59.0 Hz; the window around the median leaves it out.
+          the plain mean from 60.0 Hz to 59.0 Hz; numbered as a skipped frame, it changes nothing.
         </p>
         <p>
-          The median fails differently: browsers do not all report time finely. Firefox
-          reports whole milliseconds, so the intervals of a 60 Hz display read 16 or 17 ms,
-          their median is 17 ms and the rate 58.8 Hz — enough to schedule a pattern-reversal
-          half-period of 29 frames instead of 30. The mean of consecutive intervals cancels
-          this rounding, because the rounded parts of neighboring intervals compensate each
-          other. Versions up to 1.2.0 used the median.
+          The median fails where the clock is coarse: Firefox reports whole milliseconds, so the
+          intervals of a 60 Hz display read 16 or 17 ms, their median is 17 ms and the rate
+          58.8 Hz — enough to schedule a pattern-reversal half-period of 29 frames instead of 30.
+          A mean that drops outliers fails where a late frame is followed by an early one, which
+          happens on some laptops: it drops the late one and keeps the early one. Numbering the
+          frames and fitting a line handles both. Version 1.2.0 used the median, 1.2.1 the mean of intervals within
+          0.5–1.5 times the median.
         </p>
       </details>
     </section>
@@ -1069,7 +1079,7 @@ ppd        = 0.9949 / 0.02760   = 36.05 px/deg</code></pre>
   "L_min_cdm2":       0.20,
   "monitor_note":     "Lab CRT, 80 % brightness",
   "calibration_date": "2026-05-11T12:34:56.789Z",
-  "software_version": "1.2.1",
+  "software_version": "1.2.2",
   "measured_grey": [
     {"V": 0,   "L": 0.20},
     {"V": 16,  "L": 0.51},
@@ -2193,8 +2203,8 @@ vep_reversal_2026-08-07T14-32-05.json</code></pre>
   "session_start_ms":  1735689600123,
   "session_start_iso": "2026-01-01T00:00:00.123Z",
   "stimulus":          "reversal",
-  "suite_version":     "1.2.1",
-  "engine_version":    "1.2.1",
+  "suite_version":     "1.2.2",
+  "engine_version":    "1.2.2",
   "trials":            [ ... per-event records ... ]
 }</code></pre>
 
@@ -2892,7 +2902,7 @@ flash_vep.html
 
       <p><strong>Software citation:</strong></p>
       <pre><code>Kremlacek, J. (2026). VEPeagle: a browser-based visual evoked potential
-stimulus suite (Version 1.2.1) [Computer software]. Zenodo.
+stimulus suite (Version 1.2.2) [Computer software]. Zenodo.
 https://doi.org/10.5281/zenodo.24597797</code></pre>
 
       <p>
@@ -2996,7 +3006,7 @@ https://doi.org/10.5281/zenodo.24597797</code></pre>
 
     <!-- ════════════════════════ FOOTER ════════════════════════ -->
     <div class="doc-footer">
-      <span>VEPeagle — Manual v1.2.1</span>
+      <span>VEPeagle — Manual v1.2.2</span>
       <span>&copy; 2026 Jan Kremlacek &mdash; MIT License</span>
     </div>
 

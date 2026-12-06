@@ -188,6 +188,47 @@ check(!NEW.solveColourForContrast(fns, { colour: { r: 255, g: 255, b: 255 }, bac
                        + `(${(100 * worst / hz).toFixed(2)} %) over 200 runs; median of intervals: `
                        + `${worstMed.toFixed(2)} Hz (${(100 * worstMed / hz).toFixed(2)} %)`);
   }
+  /* Late/early pairs, as seen on a laptop at 120 Hz: now and then a frame
+     arrives up to 0.6 period late and the next one correspondingly early. */
+  function simPairs(hz, q, n) {
+    const P = 1000 / hz, t = [];
+    let late = 0;
+    for (let i = 0; i <= n; i++) {
+      const shift = (i % 7 === 3) ? (0.45 + 0.15 * rnd()) * P : 0;
+      const raw = 1000 + i * P + shift + late;
+      t.push(q > 0 ? Math.floor(raw / q) * q : raw);
+    }
+    return t.slice(1).map((v, i) => v - t[i]);
+  }
+  for (const [hz, q] of [[120, 0.1], [120, 1], [60, 1]]) {
+    let worst = 0, worstWin = 0;
+    for (let rep = 0; rep < 200; rep++) {
+      const d = simPairs(hz, q, Math.round(hz));
+      worst = Math.max(worst, Math.abs(NEW.frameRateHz(d) / hz - 1));
+      const s = d.slice().sort((a, b) => a - b), m = s[s.length >> 1];
+      const w = d.filter(x => x >= 0.5 * m && x <= 1.5 * m);
+      worstWin = Math.max(worstWin, Math.abs(1000 / (w.reduce((a, b) => a + b, 0) / w.length) / hz - 1));
+    }
+    check(worst < 0.005, `frame rate, late/early pairs at ${hz} Hz, ${q} ms clock: max error ${(100 * worst).toFixed(2)} % `
+                       + `(mean within 0.5–1.5 median, as in 1.2.1: ${(100 * worstWin).toFixed(2)} %)`);
+  }
+  /* Rate used for scheduling */
+  {
+    const e1 = NEW.estimateFrameRate(sim(120, 1, 0.3, [], 120), {});
+    check(e1.hz === 120 && e1.source === 'nominal', `120 Hz display: scheduling rate ${e1.hz} (${e1.source}), measured ${e1.raw_hz}`);
+    const e2 = NEW.estimateFrameRate(sim(60, 1, 0.3, [], 60), { declaredHz: 60 });
+    check(e2.hz === 60 && e2.source === 'declared', `declared 60 Hz, measured ${e2.raw_hz}: scheduling rate ${e2.hz} (${e2.source})`);
+    const e3 = NEW.estimateFrameRate(sim(60, 0.1, 0.2, [], 60), { declaredHz: 120 });
+    check(e3.hz === 60 && e3.source === 'nominal', `declared 120 Hz but measured ${e3.raw_hz}: declared value not used (${e3.hz}, ${e3.source})`);
+    const e4 = NEW.estimateFrameRate(sim(64, 0.1, 0.2, [], 64), {});
+    check(Math.abs(e4.hz - 64) < 0.3 && e4.source === 'measured', `64 Hz (no common rate within 2%): measured rate kept (${e4.hz.toFixed(2)}, ${e4.source})`);
+    const e5 = NEW.estimateFrameRate(sim(59.94, 0.1, 0.2, [], 60), {});
+    check(e5.hz === 59.94, `59.94 Hz display taken as 59.94, not 60 (${e5.hz})`);
+    check(Array.isArray(e1.intervals_ms) && e1.intervals_ms.length === e1.n_intervals, 'estimate carries the measured intervals for the log');
+    let ok = 0;
+    for (let rep = 0; rep < 200; rep++) if (Math.round(NEW.estimateFrameRate(simPairs(120, 1, 120), {}).hz / 2) === 60) ok++;
+    check(ok === 200, `2 reversals/s at 120 Hz with late/early pairs: half-period 60 frames in ${ok}/200 runs`);
+  }
   for (const hz of [240, 360, 480]) {
     let worst = 0;
     for (let rep = 0; rep < 200; rep++) worst = Math.max(worst, Math.abs(NEW.frameRateHz(sim(hz, 1, 0.1, [], 60)) / hz - 1));

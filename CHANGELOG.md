@@ -6,6 +6,30 @@ one version number across all of its files.
 
 ## [Unreleased]
 
+## [1.2.2] — 2026-12-05
+
+### Fixed
+- On a laptop with a 120 Hz display (Windows 11) the frame rate measured
+  before a session was 121.9 Hz in Chrome and 116.9 Hz in Firefox, so a
+  pattern-reversal half-period at 2 reversals/s was scheduled as 61 or 58
+  frames instead of 60. At 120 Hz an error of 0.8% is enough to change it.
+  The rate is now measured from the frame timestamps of
+  `requestAnimationFrame` for about one second instead of the drawing
+  intervals of 60 frames, each timestamp is given its whole frame number and
+  the period is the least-squares slope of the timestamps against those
+  numbers (so a late frame followed by an early one misplaces only itself),
+  and the
+  result is taken to the rate entered under *Display refresh (Hz)* when it
+  agrees within 5%, or else to the nearest common refresh rate within 2%
+  (`VEP.estimateFrameRate`).
+
+### Added
+- The log records how the frame rate was obtained (`frame_rate_estimate`:
+  measured rate, rate used, its source, and the measured intervals), so that
+  the estimate can be checked from any session.
+- Unit tests for late/early frame pairs and for the choice of the scheduling
+  rate.
+
 ## [1.2.1] — 2026-12-04
 
 ### Fixed

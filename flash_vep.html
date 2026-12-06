@@ -3,7 +3,7 @@
   Flash VEP Stimulus
   ==================
   Author : Jan Kremlacek
-  Version: 1.2.1
+  Version: 1.2.2
   License: MIT
 
   Description
@@ -438,7 +438,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
   <!-- Footer -->
   <div class="t-steel" style="margin-top:1.2em; padding-top:.7em; border-top: 1px solid rgba(255,255,255,.07); display:flex; justify-content:space-between; align-items:center; font-size:.72em; flex-wrap:wrap; gap:.3em" >
-    <span>Flash VEP Stimulus &nbsp;&mdash;&nbsp; v1.2.1</span>
+    <span>Flash VEP Stimulus &nbsp;&mdash;&nbsp; v1.2.2</span>
     <span style="display:flex; gap:.9em; flex-wrap:wrap;"><a id="gateBackLink" href="vep_gate.html" target="vep_gate" style="color:#7bc8e8; text-decoration:none;">VEP Gate</a> &middot; <a href="vep_log_analyzer.html" target="vep_analyzer" style="color:#7bc8e8; text-decoration:none;">Log Analyzer</a> &middot; <a href="manual.html#flash" target="vep_manual" style="color:#7bc8e8; text-decoration:none;">Help &amp; documentation</a></span>
     <span>&copy; 2026 Jan Kremlacek &mdash; MIT License</span>
   </div>
@@ -1362,8 +1362,9 @@ let sessionCanvasHeight_px = 0;
 
 /* Measured frame rate — determined before each session */
 let measuredFPS      = 0;
-const MEASURE_FRAMES = 60;
 let   measureSamples = [];
+let   measureStamps  = [];     // requestAnimationFrame timestamps during MEASURE
+let   frameRateEstimate = null; // VEP.estimateFrameRate result, written to the log
 
 /* ══════════════════════════════════════════════════════════════════════════
    Parameters  (defaults; overwritten by readParams)
@@ -1697,7 +1698,7 @@ function startStimulation() {
   _screenInfo = null;
   getScreenInfo().catch(function() {});
   flashCount = 0; logData = []; firstFlashFrame = null; firstFlashTime_perf = null;
-  measuredFPS = 0; measureSamples = [];
+  measuredFPS = 0; measureSamples = []; measureStamps = []; frameRateEstimate = null;
 
   loadGammaCalibration();
   updateCalibrationStatusEl('calibrationStatus');
@@ -1740,16 +1741,20 @@ function draw() {
   _bgSafety.markFrame();
   if (state === 'INIT' || state === 'PAUSED') return;
 
-  /* ── MEASURE: sample actual frame rate for MEASURE_FRAMES frames ── */
+  /* ── MEASURE: sample the frame rate for about a second ── */
   if (state === 'MEASURE') {
     renderFrame(colBlank, false);
     // Skip the very first frame (deltaTime can be large on startup)
     if (frameCount > 1 && deltaTime > 0) {
       measureSamples.push(deltaTime);
     }
-    if (measureSamples.length >= MEASURE_FRAMES) {
-      // Mean of the ordinary frame intervals (see VEP.frameRateHz)
-      measuredFPS = Math.round(VEP.frameRateHz(measureSamples) * 10) / 10;  // 1 decimal
+    requestAnimationFrame(function (t) { measureStamps.push(t); });
+    if (VEP.frameRateMeasureDone(measureStamps, measureSamples.length)) {
+      // Frame timestamps counted in whole frames (see VEP.estimateFrameRate)
+      frameRateEstimate = VEP.estimateFrameRate(
+        measureStamps.length > 30 ? VEP.stampIntervals(measureStamps) : measureSamples,
+        { declaredHz: declaredRefreshHz() });
+      measuredFPS = Math.round(frameRateEstimate.hz * 10) / 10;  // 1 decimal
       finaliseTiming();
       if (_isChild) _toParent({ type: 'vep_fps', fps: measuredFPS });
       // Update UI
@@ -1931,7 +1936,7 @@ function abortStimulation(download = false) {
 
 /* One number for the whole suite: the files are only ever used together, so a
    per-file version would say nothing useful. Bump it for any release. */
-const SUITE_VERSION = '1.2.1';
+const SUITE_VERSION = '1.2.2';
 
 /**
  * Name a log after the session it records, so several runs in one folder tell
@@ -1962,7 +1967,7 @@ function downloadLog() {
   const output = {
     params: {
       nFlashes, flashFreq, flashFrames,
-      measuredFPS,   // frames actually delivered, not the panel's refresh rate
+      measuredFPS, frame_rate_estimate: frameRateEstimate,   // frames actually delivered, not the panel's refresh rate
       display_refresh_hz: declaredRefreshHz() || null, cycleLenFrames, startDelay,
       colFlash: rgbToHex(colFlash), colBlank: rgbToHex(colBlank),
       enableLogging,

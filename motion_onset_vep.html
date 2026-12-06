@@ -3,7 +3,7 @@
   Radial Motion-Onset VEP Stimulus
   =================================
   Author : Jan Kremlacek
-  Version: 1.2.1
+  Version: 1.2.2
   License: MIT (see LICENSE.txt)
 
   Description
@@ -479,7 +479,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
   <!-- Footer -->
   <div class="t-steel" style="margin-top:1.2em; padding-top:.7em; border-top: 1px solid rgba(255,255,255,.07); display:flex; justify-content:space-between; align-items:center; font-size:.72em; flex-wrap:wrap; gap:.3em" >
-    <span>Radial Motion-Onset VEP Stimulus &nbsp;&mdash;&nbsp; v1.2.1</span>
+    <span>Radial Motion-Onset VEP Stimulus &nbsp;&mdash;&nbsp; v1.2.2</span>
     <span style="display:flex; gap:.9em; flex-wrap:wrap;"><a id="gateBackLink" href="vep_gate.html" target="vep_gate" style="color:#7bc8e8; text-decoration:none;">VEP Gate</a> &middot; <a href="vep_log_analyzer.html" target="vep_analyzer" style="color:#7bc8e8; text-decoration:none;">Log Analyzer</a> &middot; <a href="manual.html#motion" target="vep_manual" style="color:#7bc8e8; text-decoration:none;">Help &amp; documentation</a></span>
     <span>&copy; 2026 Jan Kremlacek &mdash; MIT License</span>
   </div>
@@ -1164,8 +1164,9 @@ let sessionStart_iso = null;
 let logData = [];
 
 let measuredFPS      = 0;
-const MEASURE_FRAMES = 60;
 let   measureSamples = [];
+let   measureStamps  = [];     // requestAnimationFrame timestamps during MEASURE
+let   frameRateEstimate = null; // VEP.estimateFrameRate result, written to the log
 
 
 
@@ -2382,7 +2383,7 @@ function startStimulation() {
   moveOffsetIdx   = 0;
   dotFlashFrames  = 0;
   measuredFPS     = 0;
-  measureSamples  = [];
+  measureSamples  = []; measureStamps = []; frameRateEstimate = null;
 
   // (Re)build all precomputed arrays for the current canvas and parameters
   loadGammaCalibration();
@@ -3150,8 +3151,12 @@ function draw() {
   if (state === 'MEASURE') {
     renderFrame(0);
     if (frameCount > 1 && deltaTime > 0) measureSamples.push(deltaTime);
-    if (measureSamples.length >= MEASURE_FRAMES) {
-      measuredFPS = Math.round(VEP.frameRateHz(measureSamples) * 10) / 10;
+    requestAnimationFrame(function (t) { measureStamps.push(t); });
+    if (VEP.frameRateMeasureDone(measureStamps, measureSamples.length)) {
+      frameRateEstimate = VEP.estimateFrameRate(
+        measureStamps.length > 30 ? VEP.stampIntervals(measureStamps) : measureSamples,
+        { declaredHz: declaredRefreshHz() });
+      measuredFPS = Math.round(frameRateEstimate.hz * 10) / 10;
       document.getElementById('fpsDisplay').textContent = measuredFPS.toFixed(1) + ' Hz';
       try { updateRefreshMismatchNote(); } catch (e) {}
       if (_isChild) _toParent({ type: 'vep_fps', fps: measuredFPS });
@@ -3349,7 +3354,7 @@ function abortStimulation(download = false) {
 /** Build and trigger a JSON download of the session log. */
 /* One number for the whole suite: the files are only ever used together, so a
    per-file version would say nothing useful. Bump it for any release. */
-const SUITE_VERSION = '1.2.1';
+const SUITE_VERSION = '1.2.2';
 
 /**
  * Name a log after the session it records, so several runs in one folder tell
@@ -3381,7 +3386,7 @@ function downloadLog() {
     params: {
       cent_freq, per_freq, temporal_freq,
       nCycles, startDelay, moveDuration, holdDuration,
-      moveDurationFrames, holdDurationFrames, measuredFPS,   // frames actually delivered, not the panel's refresh rate
+      moveDurationFrames, holdDurationFrames, measuredFPS, frame_rate_estimate: frameRateEstimate,   // frames actually delivered, not the panel's refresh rate
  display_refresh_hz: declaredRefreshHz() || null,
       colLight: rgbToHex(colLight),
       colDark : rgbToHex(colDark),

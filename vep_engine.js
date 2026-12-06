@@ -4,7 +4,7 @@
    Loaded by each stimulus via a classic <script src="vep_engine.js"></script>
    (no ES module, so it works from file:// too). Exposes a single global `VEP`.
 
-   This is v1.2.1. Modules are extracted one at a time, each verified before the
+   This is v1.2.2. Modules are extracted one at a time, each verified before the
    next is moved, so the working reference is never broken blind.
    Roadmap: [x] watchdog, [x] calibration decode, [x] gamma LUT helpers,
    [x] child-window link (messaging + handshake + standalone window),
@@ -258,32 +258,125 @@
     return (w >= sw - 4) && (h >= sh - 4);
   };
 
-  VEP.version = '1.2.1';
+  VEP.version = '1.2.2';
 
   /* ── Frame rate from a run of frame intervals ──────────────────────────
-     The median of single intervals is biased wherever the clock is coarse or
-     the frame start jitters: Firefox reports whole milliseconds, so the
-     intervals of a 60 Hz display read 16 or 17 ms, their median is 17 ms and
-     the rate 58.8 Hz. The mean of the intervals is not biased by the
-     rounding, but it is by outliers: the first interval of a measurement can
-     span the idle time before it (seconds), a missed frame spans two periods
-     and two callbacks can fall into one frame (well under a period). So the
-     period is the mean of the intervals that lie between 0.5 and 1.5 times
-     the median, which keeps every ordinary frame and drops the rest. */
-  VEP.framePeriodMs = function (dts) {
+     The intervals are turned back into frame timestamps, each timestamp is
+     given the whole frame number nearest to it, and the period is the slope
+     of the timestamps against those numbers (least squares). A frame that
+     comes late then misplaces only itself — the next one is numbered from
+     the start, not from the late one — a missed frame simply skips a number,
+     and a clock that reports whole milliseconds (Firefox) only adds noise to
+     the fit. The slope is refined over growing spans (doubling from 16 frames or
+     64 ms), so a rough first period from windowed medians suffices.
+     Intervals longer than 4 median periods — the idle time before a
+     measurement starts — split the run into segments fitted together.
+     History: 1.2.0 used the median of single intervals (biased by a coarse
+     clock: 58.8 Hz for 60 Hz in Firefox); 1.2.1 the mean within 0.5–1.5
+     median periods (biased by late frames: 121.9 Hz for 120 Hz in Chrome on a
+     laptop). */
+  function _fitFrames(dts) {
     const d = (dts || []).filter(function (x) { return isFinite(x) && x > 0; });
-    if (!d.length) return 0;
+    const out = { d: d, period: 0, excluded: 0 };
+    if (d.length < 2) { out.period = d.length ? d[0] : 0; return out; }
     const s = d.slice().sort(function (a, b) { return a - b; });
     const med = s[s.length >> 1];
-    let sum = 0, n = 0;
+    /* Segments of timestamps (ms from the segment's first frame). */
+    const segs = []; let cur = [0];
     for (let i = 0; i < d.length; i++) {
-      if (d[i] >= 0.5 * med && d[i] <= 1.5 * med) { sum += d[i]; n++; }
+      if (d[i] > 4 * med) { out.excluded++; if (cur.length > 1) segs.push(cur); cur = [0]; continue; }
+      cur.push(cur[cur.length - 1] + d[i]);
     }
-    return n ? sum / n : med;
+    if (cur.length > 1) segs.push(cur);
+    if (!segs.length) { out.period = med; return out; }
+    /* First period: median over windows of at least 8 frames and 64 ms (one
+       clock step spread over the window), or the median interval for short
+       runs. The first fitted span is as long as the window. */
+    const M = Math.max(8, Math.ceil(64 / med));
+    const w = [];
+    segs.forEach(function (t) {
+      const m = Math.min(M, t.length - 1);
+      for (let i = 0; i + m < t.length; i++) w.push((t[i + m] - t[i]) / m);
+    });
+    w.sort(function (a, b) { return a - b; });
+    let P = w.length ? w[w.length >> 1] : med;
+    const longest = Math.max.apply(null, segs.map(function (t) { return t.length; }));
+    for (let L = Math.max(16, M); ; L *= 2) {
+      let sxy = 0, sxx = 0;
+      segs.forEach(function (t) {
+        const n = Math.min(t.length, L + 1);
+        const k = [];
+        for (let i = 0; i < n; i++) k.push(Math.round(t[i] / P));
+        let mk = 0, mt = 0;
+        for (let i = 0; i < n; i++) { mk += k[i]; mt += t[i]; }
+        mk /= n; mt /= n;
+        for (let i = 0; i < n; i++) { sxy += (k[i] - mk) * (t[i] - mt); sxx += (k[i] - mk) * (k[i] - mk); }
+      });
+      if (sxx > 0) P = sxy / sxx;
+      if (L + 1 >= longest) break;
+    }
+    out.period = P;
+    return out;
+  }
+  VEP.framePeriodMs = function (dts) {
+    return _fitFrames(dts).period;
   };
   VEP.frameRateHz = function (dts) {
     const p = VEP.framePeriodMs(dts);
     return p > 0 ? 1000 / p : 0;
+  };
+
+  /* Refresh rates of common displays. A measured rate within 2% of one of
+     them is taken as that rate: every display runs at a fixed nominal rate,
+     and stimulus durations are whole frames, so at 120 Hz an error of 0.8%
+     already changes a 60-frame half-period by one frame. */
+  VEP.COMMON_REFRESH_HZ = [24, 25, 30, 48, 50, 59.94, 60, 70, 72, 75, 85, 90, 100,
+                           119.88, 120, 144, 160, 165, 170, 175, 180, 200, 240,
+                           280, 300, 360, 480, 500];
+  VEP.REFRESH_SNAP = 0.02;      // relative tolerance for a common rate
+  VEP.DECLARED_MATCH = 0.05;    // relative tolerance for the operator's rate
+
+  /** Frame rate used for scheduling, with how it was obtained. The operator's
+      declared refresh rate wins when the measurement agrees with it within 5%;
+      otherwise the nearest common rate within 2%; otherwise the measurement.
+      The raw intervals are returned so that the log can carry them. */
+  VEP.estimateFrameRate = function (dts, opts) {
+    opts = opts || {};
+    const c = _fitFrames(dts);
+    const raw = c.period > 0 ? 1000 / c.period : 0;
+    const dec = Number(opts.declaredHz) || 0;
+    let hz = raw, source = 'measured', nominal = null;
+    if (raw > 0 && dec > 0 && Math.abs(raw / dec - 1) <= VEP.DECLARED_MATCH) {
+      hz = dec; source = 'declared'; nominal = dec;
+    } else if (raw > 0) {
+      let best = null;
+      VEP.COMMON_REFRESH_HZ.forEach(function (r) {
+        const e = Math.abs(raw / r - 1);
+        if (e <= VEP.REFRESH_SNAP && (!best || e < best.e)) best = { r: r, e: e };
+      });
+      if (best) { hz = best.r; source = 'nominal'; nominal = best.r; }
+    }
+    return {
+      hz: hz, source: source, raw_hz: Math.round(raw * 100) / 100,
+      nominal_hz: nominal, declared_hz: dec || null,
+      n_intervals: c.d.length, n_excluded: c.excluded,
+      intervals_ms: c.d.slice(0, 600).map(function (x) { return Math.round(x * 100) / 100; }),
+    };
+  };
+
+  /* The measurement takes frame timestamps from requestAnimationFrame, which
+     mark the frame rather than the moment the drawing code happened to run,
+     for at least MEASURE_MS. If the timestamps fail to arrive it falls back to
+     the drawing intervals after 600 frames. */
+  VEP.MEASURE_MS = 1000;
+  VEP.frameRateMeasureDone = function (stamps, nFallback) {
+    if (stamps && stamps.length >= 31 && stamps[stamps.length - 1] - stamps[0] >= VEP.MEASURE_MS) return true;
+    return nFallback >= 600;
+  };
+  VEP.stampIntervals = function (stamps) {
+    const out = [];
+    for (let i = 1; i < stamps.length; i++) out.push(stamps[i] - stamps[i - 1]);
+    return out;
   };
 
   /* ── Sync-dot colour in words, for the methods text and the summaries ──

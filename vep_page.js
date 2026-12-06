@@ -526,7 +526,7 @@ function _probeDisplayRefreshRate() {
     last = t;
     if (++n <= N) requestAnimationFrame(tick);
     else {
-      const hz  = Math.round(VEP.frameRateHz(dts));
+      const hz  = Math.round(VEP.estimateFrameRate(dts, { declaredHz: declaredRefreshHz() }).hz);
       _localProbeFPS = hz;
       refreshFpsDisplay();
       try { updateRefreshMismatchNote(); } catch (e) {}

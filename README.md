@@ -102,7 +102,7 @@ hardware, in fullscreen, or with a photodiode attached.
 
 ```
 Kremlacek, J. (2026). VEPeagle: a browser-based visual evoked potential
-stimulus suite (Version 1.2.1) [Computer software]. Zenodo.
+stimulus suite (Version 1.2.2) [Computer software]. Zenodo.
 https://doi.org/10.5281/zenodo.24597797
 ```
 

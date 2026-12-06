@@ -16,8 +16,8 @@ authors:
     given-names: Jan
     orcid: "https://orcid.org/0000-0001-8641-4287"
     affiliation: "Department of Medical Biophysics, Faculty of Medicine in Hradec Králové, Charles University"
-version: 1.2.1
-date-released: "2026-12-04"
+version: 1.2.2
+date-released: "2026-12-05"
 license: MIT
 repository-code: "https://github.com/Jan-Kremlacek/vepeagle"
 doi: "10.5281/zenodo.24597797"
